@@ -23,6 +23,8 @@ public class IntermediateMapping {
     private final Map<String, String> mappings;
     // Original + Descriptor -> Mapped
     private final Map<String, String> extendedMappings;
+    // Original -> Mapped + Descriptor
+    private final Map<String, String> extendingMappings;
 
     public static IntermediateMapping get(String sourceNamespace) {
         IntermediateMapping existing = INTERMEDIATE_MAPPINGS_CACHE.get(sourceNamespace);
@@ -40,6 +42,7 @@ public class IntermediateMapping {
                 Map<String, String> resolved = new HashMap<>();
                 Map<String, IMappingFile.INode> buffer = new HashMap<>();
                 Map<String, String> extendedMappings = new HashMap<>();
+                Map<String, String> extendingMappings = new HashMap<>();
                 resolver.getCurrentMap(sourceNamespace).getClasses().stream()
                     .flatMap(cls -> Stream.concat(Stream.of(cls), Stream.concat(cls.getFields().stream(), cls.getMethods().stream()))
                         .filter(node -> prefixes.stream().anyMatch(node.getOriginal()::startsWith)))
@@ -54,10 +57,11 @@ public class IntermediateMapping {
                         }
                         else if (!extendedMappings.containsKey(getMappingKey(node))) {
                             resolved.put(original, mapped);
+                            extendingMappings.put(original, getMappingValue(node));
                             buffer.put(original, node);
                         }
                     });
-                IntermediateMapping mapping = new IntermediateMapping(resolved, extendedMappings);
+                IntermediateMapping mapping = new IntermediateMapping(resolved, extendedMappings, extendingMappings);
                 INTERMEDIATE_MAPPINGS_CACHE.put(sourceNamespace, mapping);
                 return mapping;
             }
@@ -76,14 +80,31 @@ public class IntermediateMapping {
         return node.getOriginal();
     }
 
-    public IntermediateMapping(Map<String, String> mappings, Map<String, String> extendedMappings) {
+    private static String getMappingValue(IMappingFile.INode node) {
+        if (node instanceof IMappingFile.IField field) {
+            String desc = field.getMappedDescriptor();
+            return field.getMapped() + (desc != null ? ":" + desc : "");
+        }
+        else if (node instanceof IMappingFile.IMethod method) {
+            return method.getMapped() + Objects.requireNonNullElse(method.getMappedDescriptor(), "");
+        }
+        return node.getMapped();
+    }
+
+    public IntermediateMapping(Map<String, String> mappings, Map<String, String> extendedMappings, Map<String, String> extendingMappings) {
         this.mappings = mappings;
         this.extendedMappings = extendedMappings;
+        this.extendingMappings = extendingMappings;
     }
 
     @Nullable
     public String map(String name) {
         return this.mappings.get(name);
+    }
+
+    @Nullable
+    public String mapExtending(String name) {
+        return this.extendingMappings.get(name);
     }
 
     @Nullable

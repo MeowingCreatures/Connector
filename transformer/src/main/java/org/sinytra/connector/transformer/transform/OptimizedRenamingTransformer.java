@@ -1,5 +1,6 @@
 package org.sinytra.connector.transformer.transform;
 
+import com.mojang.logging.LogUtils;
 import net.minecraftforge.fart.api.ClassProvider;
 import net.minecraftforge.fart.internal.ClassProviderImpl;
 import net.minecraftforge.fart.internal.EnhancedClassRemapper;
@@ -11,11 +12,12 @@ import org.objectweb.asm.*;
 import org.objectweb.asm.commons.ClassRemapper;
 import org.objectweb.asm.commons.Remapper;
 import org.objectweb.asm.tree.*;
-import org.sinytra.connector.transformer.jar.IntermediateMapping;
 import org.sinytra.adapter.patch.analysis.MethodCallAnalyzer;
 import org.sinytra.adapter.patch.analysis.selector.AnnotationHandle;
 import org.sinytra.adapter.patch.analysis.selector.AnnotationValueHandle;
 import org.sinytra.adapter.patch.util.MethodQualifier;
+import org.sinytra.connector.transformer.jar.IntermediateMapping;
+import org.slf4j.Logger;
 import org.spongepowered.asm.mixin.gen.AccessorInfo;
 
 import java.io.IOException;
@@ -94,7 +96,7 @@ public final class OptimizedRenamingTransformer extends RenamingTransformer {
                 if (insn instanceof MethodInsnNode minsn && minsn.getOpcode() == Opcodes.INVOKEVIRTUAL && minsn.owner.equals(classNode.name) && minsn.name.equals(method.name) && minsn.desc.equals(method.desc)) {
                     List<AbstractInsnNode> insns = MethodCallAnalyzer.findMethodCallParamInsns(method, minsn);
                     if (!insns.isEmpty() && insns.getFirst() instanceof VarInsnNode varInsn && varInsn.var == 0) {
-                        method.instructions.set(minsn, new MethodInsnNode(Opcodes.INVOKESPECIAL, classNode.superName, minsn.name, minsn.desc, minsn.itf));   
+                        method.instructions.set(minsn, new MethodInsnNode(Opcodes.INVOKESPECIAL, classNode.superName, minsn.name, minsn.desc, minsn.itf));
                     }
                 }
             }
@@ -114,7 +116,7 @@ public final class OptimizedRenamingTransformer extends RenamingTransformer {
         return classNode.superName != null ? this.remapper.getClass(classNode.name)
             .map(c -> (int) c.getMethods().stream()
                 .flatMap(Optional::stream)
-                .filter(m -> !m.getName().equals(m.getMapped()) && m.getMapped().equals(method.name) && method.desc.equals(this.remapper.mapMethodDesc(m.getDescriptor())) 
+                .filter(m -> !m.getName().equals(m.getMapped()) && m.getMapped().equals(method.name) && method.desc.equals(this.remapper.mapMethodDesc(m.getDescriptor()))
                     && (m.getAccess() & (ACC_PRIVATE | ACC_STATIC)) == 0)
                 .count())
             .orElse(0) : 0;
@@ -141,6 +143,16 @@ public final class OptimizedRenamingTransformer extends RenamingTransformer {
             });
         // If remap has been set to false during compilation, we must manually map the annotation values ourselves instead of relying on the provided refmap
         if (this.remapRefs || handle.<Boolean>getValue("remap").map(h -> !h.get()).orElse(false)) {
+            handle.<List<String>>getValue("method")
+                .map(AnnotationValueHandle::get)
+                .ifPresent(methods -> {
+                    for (int i = 0; i < methods.size(); i++) {
+                        final var remapped = postProcessRemapper.flatMappings.mapExtending(methods.get(i));
+                        if (remapped != null) {
+                            methods.set(i, remapped);
+                        }
+                    }
+                });
             postProcessRemapper.mapAnnotationValues(annotation.values);
         }
     }
