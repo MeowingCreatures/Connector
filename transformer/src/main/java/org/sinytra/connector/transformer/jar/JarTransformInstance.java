@@ -94,7 +94,7 @@ public class JarTransformInstance {
         Renamer.Builder builder = Renamer.builder()
             .add(new JarSignatureStripper())
             .add(new ClassNodeTransformer(
-                new FieldToMethodTransformer(metadata.modMetadata().getAccessWidener(), srgToIntermediary),
+                new FieldToMethodTransformer(metadata.modMetadata().getClassTweaker(), srgToIntermediary),
                 accessorRedirectTransformer,
                 new ReflectionRenamingTransformer(intermediaryToSrg, IntermediateMapping.get(JarTransformer.SOURCE_NAMESPACE))
             ))
@@ -106,7 +106,7 @@ public class JarTransformInstance {
             .debug(s -> LOGGER.trace(JarTransformer.TRANSFORM_MARKER, s))
             .ignoreJarPathPrefix("assets/", "data/");
         if (!metadata.containsAT()) {
-            builder.add(new AccessWidenerTransformer(metadata.modMetadata().getAccessWidener(), resolver, IntermediateMapping.get(JarTransformer.SOURCE_NAMESPACE)));
+            builder.add(new AccessWidenerTransformer(metadata.modMetadata().getClassTweaker(), resolver, IntermediateMapping.get(JarTransformer.SOURCE_NAMESPACE)));
         }
         try (Renamer renamer = builder.build()) {
             accessorRedirectTransformer.analyze(input, metadata.mixinPackages(), environment);
