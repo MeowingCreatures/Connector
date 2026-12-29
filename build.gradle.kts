@@ -6,8 +6,8 @@ import net.neoforged.moddevgradle.internal.RunGameTask
 plugins {
     java
     `maven-publish`
-    id("net.neoforged.moddev") version "2.0.78"
-    id("com.gradleup.shadow") version "9.0.0-beta12" apply false
+    id("net.neoforged.moddev") version "2.0.152"
+    id("com.gradleup.shadow") version "9.6.1" apply false
     id("me.modmuss50.mod-publish-plugin") version "0.5.+"
     id("net.neoforged.gradleutils") version "3.0.0"
     id("org.sinytra.adapter.userdev") version "1.2.1-SNAPSHOT"

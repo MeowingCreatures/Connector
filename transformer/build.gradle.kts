@@ -85,7 +85,6 @@ tasks {
         configurations = project.configurations.named("runtimeClasspath").map { listOf(it, shade) }
         from(sourceSets.main.map { it.output }, runner.output)
 
-        manifest.inheritFrom(jar.get().manifest)
         mergeServiceFiles()
         transform(Log4JConfigTransformer(runner.output.resourcesDir))
     }
